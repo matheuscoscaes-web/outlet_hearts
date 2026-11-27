@@ -63,6 +63,10 @@ model Product {
   // Cor sem entrada aqui usa os preços padrão acima. Só vale no checkout pra
   // produtos com estoque por cor (a reserva precisa saber qual cor foi escolhida).
   colorPrices      Json             @default("{}")
+  // Posição de cada card deste produto na vitrine da seção, escolhida em
+  // Admin → Vitrine: { "Preto": 0, "Rosa": 3 } (chave "" = produto sem cor).
+  // Card sem posição vai pro fim da fileira.
+  tileOrder        Json             @default("{}")
   status           ProductStatus    @default(ACTIVE)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt

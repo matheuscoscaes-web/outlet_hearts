@@ -1,5 +1,5 @@
 import { ProductCard } from "@/components/store/ProductCard";
-import { colorTiles } from "@/lib/color-tiles";
+import { colorTiles, sortTiles } from "@/lib/color-tiles";
 import { ProductRail, RAIL_ITEM_CLASS } from "@/components/store/ProductRail";
 import { calcDiscount, CATEGORY_OPTIONS } from "@/lib/utils";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
@@ -41,7 +41,7 @@ export default async function HomePage() {
   // Uma fileira por seção (na ordem de CATEGORY_OPTIONS). Produto com
   // categoria fora da lista cai em "Outros" pra não sumir da home.
   const tilesOf = (match: (category: string) => boolean) =>
-    available.filter((x) => match(x.product.category)).flatMap((x) => x.tiles);
+    sortTiles(available.filter((x) => match(x.product.category)).flatMap((x) => x.tiles));
   const sections = CATEGORY_OPTIONS.map((cat) => ({
     title: cat,
     href: `/produtos?categoria=${encodeURIComponent(cat)}`,

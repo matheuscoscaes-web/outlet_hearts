@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { colorTiles } from "@/lib/color-tiles";
+import { colorTiles, sortTiles } from "@/lib/color-tiles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { CATEGORY_OPTIONS } from "@/lib/utils";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
@@ -40,7 +40,9 @@ export default async function ProductsPage({
   const { categoria } = await searchParams;
   const mapped = await getProducts(categoria);
   // Um card por cor (sem controle de estoque, toda cor aparece).
-  const tiles = mapped.flatMap((p) => colorTiles(p));
+  // Numa seção, segue a ordem escolhida em Admin → Vitrine.
+  const allTiles = mapped.flatMap((p) => colorTiles(p));
+  const tiles = categoria ? sortTiles(allTiles) : allTiles;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
