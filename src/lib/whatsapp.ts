@@ -1,5 +1,5 @@
 // Número que recebe os pedidos (mesmo do ícone do WhatsApp no topo do site).
-export const WHATSAPP_NUMBER = "5521995991200";
+export const WHATSAPP_NUMBER = "5521995341204";
 
 export function whatsappLink(message?: string) {
   const base = `https://wa.me/${WHATSAPP_NUMBER}`;
