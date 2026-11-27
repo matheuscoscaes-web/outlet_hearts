@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { calcAvailable, calcDiscount, calcProductAvailable } from "@/lib/utils";
+import { calcAvailable, calcProductAvailable } from "@/lib/utils";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
 import ProductDetail from "./ProductDetail";
+import { parseColorPrices } from "@/lib/color-prices";
 
 export const revalidate = 0;
 
@@ -25,6 +26,7 @@ export default async function ProductPage({
         ...dbProduct,
         originalPrice: Number(dbProduct.originalPrice),
         outletPrice: Number(dbProduct.outletPrice),
+        colorPrices: parseColorPrices(dbProduct.colorPrices),
         quantityAvailable: calcProductAvailable(dbProduct.stock, dbProduct.variants),
         variants: dbProduct.variants.map((v) => ({
           color: v.color,
@@ -40,12 +42,10 @@ export default async function ProductPage({
 
   if (!product) notFound();
 
-  const discount = calcDiscount(product.originalPrice, product.outletPrice);
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        <ProductDetail product={product} discount={discount} />
+        <ProductDetail product={product} />
       </div>
     </div>
   );

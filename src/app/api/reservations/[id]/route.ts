@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { priceForColor } from "@/lib/color-prices";
 
 export async function GET(
   _req: NextRequest,
@@ -9,7 +10,10 @@ export async function GET(
 
   const reservation = await prisma.reservation.findUnique({
     where: { id },
-    include: { product: { include: { images: { take: 1, orderBy: { order: "asc" } } } } },
+    include: {
+      product: { include: { images: { take: 1, orderBy: { order: "asc" } } } },
+      productVariant: true,
+    },
   });
 
   if (!reservation) {
@@ -22,6 +26,8 @@ export async function GET(
 
   return NextResponse.json({
     ...reservation,
+    // Preço unitário já considerando a cor escolhida (mesmo cálculo do pedido).
+    unitPrice: priceForColor(reservation.product, reservation.productVariant?.color).outletPrice,
     isExpired,
     secondsLeft: isExpired
       ? 0

@@ -89,13 +89,5 @@ export function formatCEP(value: string): string {
   return cep.replace(/(\d{5})(\d)/, "$1-$2");
 }
 
-export const CATEGORY_OPTIONS = [
-  "Roupas",
-  "Calçados",
-  "Acessórios",
-  "Bolsas",
-  "Eletrônicos",
-  "Casa e Decoração",
-  "Esportes",
-  "Outros",
-];
+// Seções da loja: cada produto pertence a uma, e a home mostra uma vitrine por seção.
+export const CATEGORY_OPTIONS = ["Mr Cat", "Sonho dos Pés", "Sintéticos", "Calçados"];

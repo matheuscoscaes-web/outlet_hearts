@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { createOrderSchema } from "@/lib/validations";
 import { calculateRequiredShipping } from "@/lib/melhorenvio";
 import { roundCurrency } from "@/lib/utils";
+import { priceForColor } from "@/lib/color-prices";
 import type { Prisma } from "@prisma/client";
 
 export async function POST(req: NextRequest) {
@@ -36,14 +37,14 @@ export async function POST(req: NextRequest) {
   try {
     const reservation = await prisma.reservation.findUnique({
       where: { id: reservationId },
-      include: { product: true },
+      include: { product: true, productVariant: true },
     });
 
     if (!reservation) throw new Error("RESERVATION_NOT_FOUND");
     if (reservation.status !== "ACTIVE") throw new Error("RESERVATION_INVALID");
     if (reservation.expiresAt < new Date()) throw new Error("RESERVATION_EXPIRED");
 
-    const unitPrice = Number(reservation.product.outletPrice);
+    const unitPrice = priceForColor(reservation.product, reservation.productVariant?.color).outletPrice;
     const productTotal = roundCurrency(unitPrice * reservation.quantity);
 
     // Frete calculado no servidor (nunca confia em valor vindo do cliente):

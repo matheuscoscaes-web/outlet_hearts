@@ -76,6 +76,12 @@ export const createProductSchema = z.object({
   condition: z.enum(["NEW", "LIKE_NEW", "STOCK_END", "UNIQUE_PIECE"]).default("NEW"),
   originalPrice: z.number().positive(),
   outletPrice: z.number().positive(),
+  colorPrices: z
+    .record(
+      z.string().min(1),
+      z.object({ outletPrice: z.number().positive(), originalPrice: z.number().positive().optional() })
+    )
+    .default({}),
   quantity: z.number().int().min(0),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateRequiredShipping } from "@/lib/melhorenvio";
 import { z } from "zod";
+import { priceForColor } from "@/lib/color-prices";
 
 const bodySchema = z.object({
   reservationId: z.string().min(1),
@@ -19,13 +20,14 @@ export async function POST(req: NextRequest) {
 
   const reservation = await prisma.reservation.findUnique({
     where: { id: reservationId },
-    include: { product: true },
+    include: { product: true, productVariant: true },
   });
   if (!reservation) {
     return NextResponse.json({ error: "Reserva não encontrada" }, { status: 404 });
   }
 
-  const insuranceValue = Number(reservation.product.outletPrice) * reservation.quantity;
+  const insuranceValue =
+    priceForColor(reservation.product, reservation.productVariant?.color).outletPrice * reservation.quantity;
 
   try {
     const quote = await calculateRequiredShipping(cep, state, insuranceValue);

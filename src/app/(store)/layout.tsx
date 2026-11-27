@@ -1,18 +1,32 @@
 import Link from "next/link";
 import { Navbar } from "@/components/store/Navbar";
 import { OutletBanner } from "@/components/store/OutletBanner";
+import { PromoTicker } from "@/components/store/PromoTicker";
+import { CATEGORY_OPTIONS } from "@/lib/utils";
 import { ShieldCheck, Truck, CreditCard } from "lucide-react";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="theme-bf min-h-screen">
+      <PromoTicker />
       <div className="sticky top-0 z-50">
         <Navbar />
         <OutletBanner />
       </div>
       <main className="min-h-screen bg-gray-50">{children}</main>
-      <footer className="border-t border-gray-200 bg-white">
+      <footer className="border-t border-gray-200 bg-black">
         <div className="mx-auto max-w-7xl px-4 py-4 sm:py-10">
+          <nav className="mb-4 sm:mb-8 flex flex-wrap justify-center sm:justify-start gap-x-5 gap-y-2" aria-label="Seções">
+            {CATEGORY_OPTIONS.map((cat) => (
+              <Link
+                key={cat}
+                href={`/produtos?categoria=${encodeURIComponent(cat)}`}
+                className="font-heading text-sm sm:text-base text-gray-700 hover:text-brand-500 transition-colors"
+              >
+                {cat}
+              </Link>
+            ))}
+          </nav>
           <div className="grid grid-cols-3 gap-2 sm:gap-6 text-center sm:text-left">
             <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-3">
               <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5 text-brand-600 shrink-0" />
@@ -38,6 +52,6 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

@@ -28,6 +28,7 @@ interface Reservation {
   id: string;
   expiresAt: string;
   quantity: number;
+  unitPrice: number;
   product: {
     name: string;
     outletPrice: number;
@@ -326,7 +327,7 @@ function CheckoutContent() {
     );
   }
 
-  const productTotal = Number(reservation.product.outletPrice) * reservation.quantity;
+  const productTotal = Number(reservation.unitPrice) * reservation.quantity;
   const shippingCost = deliveryMethod === "SHIPPING" ? shippingQuote?.price ?? 0 : 0;
   const total = roundCurrency(productTotal + shippingCost);
   const shippingPending = deliveryMethod === "SHIPPING" && !shippingQuote;
@@ -453,6 +454,7 @@ function CheckoutContent() {
                 payer: { email: form.email },
               }}
               customization={{
+                visual: { style: { theme: "dark" } },
                 paymentMethods: {
                   creditCard: "all",
                   debitCard: "all",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { displayPrice } from "@/lib/color-prices";
 import { ProductCard } from "@/components/store/ProductCard";
 import { calcProductAvailable, CATEGORY_OPTIONS } from "@/lib/utils";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
@@ -25,8 +26,7 @@ async function getProducts(categoria?: string) {
     });
     return (products as ProductWithRelations[]).map((p) => ({
       ...p,
-      originalPrice: Number(p.originalPrice),
-      outletPrice: Number(p.outletPrice),
+      ...displayPrice(p),
       quantityAvailable: calcProductAvailable(p.stock, p.variants),
     }));
   } catch {
@@ -46,7 +46,7 @@ export default async function ProductsPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
-      <h1 className="font-heading text-2xl sm:text-3xl font-semibold text-gray-900 mb-1">Todos os produtos</h1>
+      <h1 className="font-heading text-4xl sm:text-5xl text-gray-900 mb-1">{categoria ?? "Todos os produtos"}</h1>
       <p className="text-gray-500 mb-5 sm:mb-6 text-sm">{mapped.length} produtos encontrados</p>
 
       <div className="mb-6 -mx-4 flex gap-2 overflow-x-auto scrollbar-hide px-4 sm:mx-0 sm:flex-wrap sm:px-0">

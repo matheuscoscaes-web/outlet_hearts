@@ -5,7 +5,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, calcDiscount } from "@/lib/utils";
+import { priceForColor, displayPrice, type ColorPrices } from "@/lib/color-prices";
 
 interface Product {
   id: string;
@@ -20,13 +21,14 @@ interface Product {
   condition: string;
   originalPrice: number;
   outletPrice: number;
+  colorPrices?: ColorPrices;
   status: string;
   quantityAvailable: number;
   images: { id: string; url: string; altText: string | null; color: string | null }[];
   variants: { color: string; size: string; quantityAvailable: number }[];
 }
 
-export default function ProductDetail({ product, discount }: { product: Product; discount: number }) {
+export default function ProductDetail({ product }: { product: Product }) {
   const router = useRouter();
   const hasVariants = product.variants.length > 0;
   const hasSizeVariants = product.variants.some((v) => v.size);
@@ -70,6 +72,14 @@ export default function ProductDetail({ product, discount }: { product: Product;
     if (!selectedColor || variantAvailable(selectedColor, size) === 0) return;
     setSelectedSize(size);
   }
+
+  // Preço muda conforme a cor escolhida. Antes da escolha, mostra o menor
+  // preço entre as cores ("a partir de") quando elas têm valores diferentes.
+  // Sem estoque por cor, a reserva não guarda a cor, então vale o preço padrão.
+  const fromPrice = displayPrice(product);
+  const price = hasVariants && selectedColor ? priceForColor(product, selectedColor) : fromPrice;
+  const showFrom = hasVariants && !selectedColor && fromPrice.priceVaries;
+  const discount = calcDiscount(price.originalPrice, price.outletPrice);
 
   const isSoldOut = product.status === "SOLD_OUT" || product.quantityAvailable === 0;
   const needsColor = hasVariants && !selectedColor;
@@ -152,7 +162,11 @@ export default function ProductDetail({ product, discount }: { product: Product;
       {/* Coluna de informações */}
       <div className="flex flex-col gap-4 pb-24 md:pb-0">
         <div className="flex flex-wrap gap-2">
-          <Badge variant="discount">-{discount}% OFF</Badge>
+          {discount > 0 && (
+            <span className="bf-tag bg-red-500 pl-2.5 pr-4 py-1 font-heading text-base leading-none text-black">
+              Black Friday -{discount}%
+            </span>
+          )}
           {product.quantityAvailable <= 3 && !isSoldOut && (
             <Badge variant="warning">⚡ Últimas {product.quantityAvailable} unidades</Badge>
           )}
@@ -246,12 +260,17 @@ export default function ProductDetail({ product, discount }: { product: Product;
           </div>
         )}
 
-        <div className="rounded-xl bg-brand-50 p-4">
-          <p className="text-sm text-gray-500 line-through">{formatCurrency(product.originalPrice)}</p>
-          <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(product.outletPrice)}</p>
-          <p className="text-sm text-green-700 mt-1 font-medium">
-            Você economiza {formatCurrency(product.originalPrice - product.outletPrice)}
+        <div className="rounded-xl border border-brand-500/40 bg-brand-50 p-4">
+          <p className="text-sm text-gray-500 line-through">{formatCurrency(price.originalPrice)}</p>
+          <p className="text-4xl font-extrabold text-brand-500 tabular-nums">
+            {showFrom && <span className="text-base font-medium text-gray-500">a partir de </span>}
+            {formatCurrency(price.outletPrice)}
           </p>
+          {price.originalPrice > price.outletPrice && (
+            <p className="text-sm text-green-700 mt-1 font-medium">
+              Você economiza {formatCurrency(price.originalPrice - price.outletPrice)}
+            </p>
+          )}
         </div>
 
         {!isSoldOut && (
@@ -273,7 +292,7 @@ export default function ProductDetail({ product, discount }: { product: Product;
             onClick={handleBuy}
             loading={loading}
             disabled={isSoldOut || needsColor || needsSize}
-            className="w-full"
+            className="w-full font-heading uppercase tracking-wider"
           >
             {isSoldOut
               ? "Produto esgotado"
@@ -283,7 +302,7 @@ export default function ProductDetail({ product, discount }: { product: Product;
               ? "Selecione uma cor"
               : needsSize
               ? "Selecione um tamanho"
-              : "⚡ Comprar agora"}
+              : "⚡ Garantir o meu"}
           </Button>
           {!isSoldOut && (
             <p className="text-xs text-center text-gray-500">
@@ -292,18 +311,21 @@ export default function ProductDetail({ product, discount }: { product: Product;
           )}
         </div>
 
-        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur px-4 pt-3 pb-safe shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-black/95 backdrop-blur px-4 pt-3 pb-safe shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] text-gray-400 line-through leading-tight">{formatCurrency(product.originalPrice)}</p>
-              <p className="text-lg font-bold text-brand-600 leading-tight tabular-nums">{formatCurrency(product.outletPrice)}</p>
+              <p className="text-[11px] text-gray-400 line-through leading-tight">{formatCurrency(price.originalPrice)}</p>
+              <p className="text-lg font-bold text-brand-600 leading-tight tabular-nums">
+                {showFrom && <span className="text-[11px] font-medium text-gray-500">a partir de </span>}
+                {formatCurrency(price.outletPrice)}
+              </p>
             </div>
             <Button
               size="lg"
               onClick={handleBuy}
               loading={loading}
               disabled={isSoldOut || needsColor || needsSize}
-              className="flex-1"
+              className="flex-1 font-heading uppercase tracking-wider"
             >
               {isSoldOut
                 ? "Esgotado"
@@ -313,7 +335,7 @@ export default function ProductDetail({ product, discount }: { product: Product;
                 ? "Selecione uma cor"
                 : needsSize
                 ? "Selecione um tamanho"
-                : "⚡ Comprar agora"}
+                : "⚡ Garantir o meu"}
             </Button>
           </div>
         </div>

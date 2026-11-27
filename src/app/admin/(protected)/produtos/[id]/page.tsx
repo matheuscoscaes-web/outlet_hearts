@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseColorPrices } from "@/lib/color-prices";
 import { prisma } from "@/lib/prisma";
 import { ProductForm } from "@/components/admin/ProductForm";
 
@@ -33,6 +34,7 @@ export default async function EditProductPage({
           condition: product.condition,
           originalPrice: Number(product.originalPrice),
           outletPrice: Number(product.outletPrice),
+          colorPrices: parseColorPrices(product.colorPrices),
           status: product.status,
           images: product.images.map((img) => ({
             id: img.id,

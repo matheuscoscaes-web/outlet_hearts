@@ -55,3 +55,80 @@ body {
     font-size: 16px;
   }
 }
+
+/* Tema Black Friday (só a loja)
+   Aplicado pelo wrapper .theme-bf do layout da loja. Remapeia a paleta (cinzas
+   invertidos, branco vira "superfície", brand vira amarelo neon), então os
+   componentes da loja ficam escuros sem precisar trocar classe por classe.
+   O admin fica fora do wrapper e continua com o tema claro de sempre. */
+.theme-bf {
+  --color-white: #141414;
+  --color-gray-50: #070707;
+  --color-gray-100: #1d1d1d;
+  --color-gray-200: #2b2b2b;
+  --color-gray-300: #3d3d3d;
+  --color-gray-400: #8c8c8c;
+  --color-gray-500: #a6a6a6;
+  --color-gray-600: #c7c7c7;
+  --color-gray-700: #dedede;
+  --color-gray-800: #efefef;
+  --color-gray-900: #ffffff;
+
+  --color-brand-50: #221d02;
+  --color-brand-100: #3a3104;
+  --color-brand-200: #6b5a06;
+  --color-brand-300: #b39706;
+  --color-brand-400: #e6c400;
+  --color-brand-500: #ffdd00;
+  --color-brand-600: #ffdd00;
+  --color-brand-700: #ffe94d;
+  --color-brand-800: #fff08a;
+  --color-brand-900: #fff6bf;
+
+  --color-red-50: #2a0707;
+  --color-red-200: #6b1515;
+  --color-red-500: #ff2e2e;
+  --color-red-600: #ff4d4d;
+  --color-red-700: #ff7a7a;
+  --color-amber-50: #261a02;
+  --color-amber-200: #6b4a06;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-green-50: #04200f;
+  --color-green-700: #4ade80;
+
+  background: var(--color-gray-50);
+  color: var(--color-gray-900);
+  color-scheme: dark;
+}
+
+/* Evita "flash" claro no overscroll do iOS nas páginas da loja */
+body:has(.theme-bf) {
+  background: #070707;
+}
+
+/* --font-heading é "inline" no @theme, então troca a fonte direto na classe */
+.theme-bf .font-heading {
+  font-family: var(--font-display), Impact, "Arial Narrow", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-weight: 400;
+}
+
+/* Faixa rolante de promoção */
+@keyframes bf-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.bf-marquee {
+  animation: bf-marquee 28s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bf-marquee { animation: none; }
+}
+
+/* Etiqueta de desconto com canto cortado */
+.bf-tag {
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 88% 100%, 0 100%);
+}

@@ -59,6 +59,10 @@ model Product {
   condition        ProductCondition
   originalPrice    Decimal          @db.Decimal(10, 2)
   outletPrice      Decimal          @db.Decimal(10, 2)
+  // Preço por cor (opcional): { "Azul": { "outletPrice": 129.9, "originalPrice": 299.9 } }.
+  // Cor sem entrada aqui usa os preços padrão acima. Só vale no checkout pra
+  // produtos com estoque por cor (a reserva precisa saber qual cor foi escolhida).
+  colorPrices      Json             @default("{}")
   status           ProductStatus    @default(ACTIVE)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt

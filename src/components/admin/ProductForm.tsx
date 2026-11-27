@@ -23,6 +23,7 @@ interface ProductFormProps {
     condition?: string;
     originalPrice?: number;
     outletPrice?: number;
+    colorPrices?: Record<string, { outletPrice: number; originalPrice?: number }>;
     status?: string;
     images?: { id: string; url: string; altText?: string | null; color?: string | null }[];
     stock?: { quantityTotal: number };
@@ -131,6 +132,24 @@ export function ProductForm({ initialData }: ProductFormProps) {
   const [sizes, setSizes] = useState<string[]>(initialData?.sizes ?? []);
   const [colors, setColors] = useState<string[]>(initialData?.colors ?? []);
   const [variants, setVariants] = useState(initialData?.variants ?? []);
+  // Preço por cor, como texto dos inputs. Vazio = usa o preço padrão do produto.
+  const [colorPriceInputs, setColorPriceInputs] = useState<
+    Record<string, { outletPrice: string; originalPrice: string }>
+  >(() =>
+    Object.fromEntries(
+      Object.entries(initialData?.colorPrices ?? {}).map(([c, p]) => [
+        c,
+        { outletPrice: p.outletPrice.toString(), originalPrice: p.originalPrice?.toString() ?? "" },
+      ])
+    )
+  );
+
+  function setColorPrice(color: string, field: "outletPrice" | "originalPrice", value: string) {
+    setColorPriceInputs((prev) => ({
+      ...prev,
+      [color]: { ...(prev[color] ?? { outletPrice: "", originalPrice: "" }), [field]: value },
+    }));
+  }
   // Estoque por combinação cor+tamanho (calçados, por ex.), chaveado por variantKey().
   // Quando o produto não tem tamanhos cadastrados, o tamanho fica "" (estoque só por cor).
   const [variantStockInputs, setVariantStockInputs] = useState<Record<string, string>>({});
@@ -218,6 +237,17 @@ export function ProductForm({ initialData }: ProductFormProps) {
     setLoading(true);
     setError("");
 
+    // Só envia cores que ainda existem e têm preço outlet preenchido.
+    const colorPrices: Record<string, { outletPrice: number; originalPrice?: number }> = {};
+    for (const color of colors) {
+      const entry = colorPriceInputs[color];
+      if (!entry?.outletPrice) continue;
+      colorPrices[color] = {
+        outletPrice: Number(entry.outletPrice),
+        ...(entry.originalPrice ? { originalPrice: Number(entry.originalPrice) } : {}),
+      };
+    }
+
     const payload = {
       name: form.name,
       slug: form.slug,
@@ -229,6 +259,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
       colors,
       originalPrice: Number(form.originalPrice),
       outletPrice: Number(form.outletPrice),
+      colorPrices,
       quantity: Number(form.quantity),
       status: form.status,
     };
@@ -395,6 +426,40 @@ export function ProductForm({ initialData }: ProductFormProps) {
           <p className="text-sm font-medium text-green-700 bg-green-50 rounded-lg px-3 py-2">
             ✅ Desconto de {discount}% — cliente economiza R$ {(Number(form.originalPrice) - Number(form.outletPrice)).toFixed(2)}
           </p>
+        )}
+        {colors.length > 0 && (
+          <div className="space-y-2 border-t border-gray-100 pt-4">
+            <h3 className="text-sm font-semibold text-gray-900">Preço por cor (opcional)</h3>
+            <p className="text-xs text-gray-500">
+              Deixe em branco pra cor usar o preço padrão acima. Na loja, o preço muda quando o cliente
+              escolhe a cor ou clica numa foto dela. Só vale pra cores com estoque por cor definido abaixo.
+            </p>
+            {colors.map((color) => (
+              <div key={color} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                <span className="text-sm text-gray-700 flex-1 min-w-[6rem]">{color}</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={colorPriceInputs[color]?.outletPrice ?? ""}
+                  onChange={(e) => setColorPrice(color, "outletPrice", e.target.value)}
+                  placeholder={form.outletPrice ? `Outlet ${form.outletPrice}` : "Preço outlet"}
+                  aria-label={`Preço outlet da cor ${color}`}
+                  className="w-32 rounded-lg border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={colorPriceInputs[color]?.originalPrice ?? ""}
+                  onChange={(e) => setColorPrice(color, "originalPrice", e.target.value)}
+                  placeholder={form.originalPrice ? `Original ${form.originalPrice}` : "Preço original"}
+                  aria-label={`Preço original da cor ${color}`}
+                  className="w-32 rounded-lg border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+            ))}
+          </div>
         )}
         <Input
           label={isEditing ? "Quantidade total em estoque (atual)" : "Quantidade em estoque *"}
