@@ -123,6 +123,8 @@ export default function ProductDetail({
               alt={product.images[selectedImg].altText ?? product.name}
               fill
               className="object-cover"
+              // metade da largura no desktop (máx ~560px), tela cheia no celular
+              sizes="(min-width: 768px) 560px, 100vw"
               priority
             />
           ) : (
@@ -137,7 +139,7 @@ export default function ProductDetail({
                 onClick={() => selectImage(i)}
                 className={`relative h-16 w-16 shrink-0 rounded-lg overflow-hidden border-2 transition-colors ${i === selectedImg ? "border-brand-500" : "border-gray-200"}`}
               >
-                <Image src={img.url} alt={img.altText ?? ""} fill className="object-cover" />
+                <Image src={img.url} alt={img.altText ?? ""} fill sizes="64px" className="object-cover" />
               </button>
             ))}
           </div>

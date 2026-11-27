@@ -72,7 +72,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {filledSections.map((sec) => (
+      {filledSections.map((sec, secIdx) => (
         <section key={sec.title} className="py-10 sm:py-14 border-b border-gray-100 last:border-b-0">
           <div className="mb-6 flex items-baseline justify-between gap-3">
             <h2 className="font-heading text-2xl sm:text-3xl text-gray-900">{sec.title}</h2>
@@ -84,9 +84,9 @@ export default async function HomePage() {
             </Link>
           </div>
           <ProductRail>
-            {sec.tiles.map((t) => (
+            {sec.tiles.map((t, i) => (
               <div key={t.id} className={RAIL_ITEM_CLASS}>
-                <ProductCard product={t} />
+                <ProductCard product={t} eager={secIdx === 0 && i < 4} />
               </div>
             ))}
           </ProductRail>

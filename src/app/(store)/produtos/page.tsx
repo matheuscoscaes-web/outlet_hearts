@@ -67,8 +67,8 @@ export default async function ProductsPage({
 
       {tiles.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:grid-cols-3 lg:grid-cols-4">
-          {tiles.map((t) => (
-            <ProductCard key={t.id} product={t} />
+          {tiles.map((t, i) => (
+            <ProductCard key={t.id} product={t} eager={i < 4} />
           ))}
         </div>
       ) : (

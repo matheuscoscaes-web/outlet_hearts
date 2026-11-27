@@ -17,7 +17,7 @@ interface Product {
 }
 
 // Sem controle de estoque: o card nunca mostra "esgotado"/"últimas unidades".
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const discount = calcDiscount(product.originalPrice, product.outletPrice);
   const image = product.images[0];
 
@@ -30,7 +30,11 @@ export function ProductCard({ product }: { product: Product }) {
             alt={image.altText ?? product.name}
             fill
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            // Card ocupa ~44% da tela no celular, ~31% no tablet e no máximo ~300px no desktop.
+            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 32vw, 300px"
+            // Cards que já aparecem na primeira tela carregam na hora; o resto, sob demanda.
+            loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "high" : "auto"}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-gray-300 text-4xl">📦</div>
