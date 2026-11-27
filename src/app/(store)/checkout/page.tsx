@@ -237,10 +237,20 @@ function CheckoutContent() {
       });
 
       if (!res.ok) {
-        throw new Error("Erro ao processar pagamento. Tente novamente ou use outra forma de pagamento.");
+        const errData = await res.json().catch(() => null);
+        if (res.status === 409 && errData?.error?.includes("reserva")) {
+          setExpired(true);
+          return;
+        }
+        throw new Error(errData?.error ?? "Erro ao processar pagamento. Tente novamente ou use outra forma de pagamento.");
       }
 
       const data = await res.json();
+
+      // No Pix a reserva é estendida pra cobrir a validade do QR code.
+      if (data.payUntil) {
+        setReservation((r) => (r ? { ...r, expiresAt: data.payUntil } : r));
+      }
 
       if (data.status === "approved") {
         router.push(`/pedido/aprovado?orderId=${orderId}`);
@@ -456,11 +466,11 @@ function CheckoutContent() {
               customization={{
                 visual: { style: { theme: "dark" } },
                 paymentMethods: {
+                  // Só cartão de crédito e Pix (bankTransfer). Boleto/lotérica
+                  // compensam em dias e a reserva dura 15 min: todo boleto
+                  // acabava estornado.
                   creditCard: "all",
-                  debitCard: "all",
-                  ticket: "all",
                   bankTransfer: "all",
-                  atm: "all",
                   minInstallments: 1,
                   maxInstallments: 6,
                 },
@@ -664,7 +674,7 @@ function CheckoutContent() {
           </Button>
 
           <p className="text-xs text-center text-gray-500">
-            Pagamento seguro via Mercado Pago. Aceitamos cartão, PIX e boleto.
+            Pagamento seguro via Mercado Pago. Aceitamos cartão de crédito e Pix.
           </p>
         </form>
       </div>

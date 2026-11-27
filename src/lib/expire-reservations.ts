@@ -14,11 +14,16 @@ export async function expireReservations(): Promise<number> {
 
   for (const res of expired) {
     try {
-      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        await tx.reservation.update({
-          where: { id: res.id },
+      const done = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // Update condicional na linha da reserva: é a mesma linha que a
+        // confirmação de pagamento trava primeiro, então as duas nunca rodam
+        // juntas. Também revalida o prazo, porque gerar o Pix estende a
+        // reserva e isso pode ter acontecido depois da busca acima.
+        const claimed = await tx.reservation.updateMany({
+          where: { id: res.id, status: "ACTIVE", expiresAt: { lt: new Date() } },
           data: { status: "EXPIRED" },
         });
+        if (claimed.count === 0) return false;
 
         if (res.productVariantId) {
           await tx.productVariant.update({
@@ -44,8 +49,9 @@ export async function expireReservations(): Promise<number> {
           where: { reservationId: res.id, status: "PENDING" },
           data: { status: "EXPIRED" },
         });
+        return true;
       });
-      count++;
+      if (done) count++;
     } catch (err) {
       console.error(`[expire-reservations] Falha na reserva ${res.id}:`, err);
     }

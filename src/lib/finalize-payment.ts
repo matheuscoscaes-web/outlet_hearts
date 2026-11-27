@@ -37,6 +37,13 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
   const mpMethod = mpData.payment_type_id ?? mpData.payment_method_id;
 
   if (mpStatus === "approved" && wasExpired) {
+    // Marca o pedido antes de estornar, pra webhook e polling chegando juntos
+    // não tentarem estornar o mesmo pagamento duas vezes.
+    const claim = await prisma.order.updateMany({
+      where: { id: order.id, status: "EXPIRED" },
+      data: { status: "REFUNDED" },
+    });
+    if (claim.count === 0) return;
     try {
       await mpPaymentRefund.total({ payment_id: Number(mpData.id) });
       await prisma.payment.update({
@@ -48,12 +55,12 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
           gatewayResponse: mpData as object,
         },
       });
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { status: "REFUNDED" },
-      });
     } catch (err) {
       console.error(`[finalize-payment] Falha ao estornar pagamento expirado do pedido ${order.id}:`, err);
+      // volta pra EXPIRED pra reconciliação tentar de novo e o admin enxergar
+      await prisma.order
+        .updateMany({ where: { id: order.id, status: "REFUNDED" }, data: { status: "EXPIRED" } })
+        .catch(() => {});
       // guarda o retorno do MP mesmo com o estorno falhando, pra dar pra
       // conferir/estornar manualmente depois — não pode ficar sem rastro.
       await prisma.payment
@@ -64,7 +71,15 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
         .catch(() => {});
     }
   } else if (mpStatus === "approved") {
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const converted = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Trava a reserva primeiro, com update condicional: se a expiração (ou
+      // o cliente reservando de novo) já liberou o estoque, não vira venda.
+      const claimed = await tx.reservation.updateMany({
+        where: { id: order.reservationId, status: "ACTIVE" },
+        data: { status: "CONVERTED" },
+      });
+      if (claimed.count === 0) return false;
+
       await tx.payment.update({
         where: { orderId: order.id },
         data: {
@@ -79,11 +94,6 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
       await tx.order.update({
         where: { id: order.id },
         data: { status: "PAID" },
-      });
-
-      await tx.reservation.update({
-        where: { id: order.reservationId },
-        data: { status: "CONVERTED" },
       });
 
       const stockDelta = {
@@ -110,7 +120,19 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
           data: { status: "SOLD_OUT" },
         });
       }
+      return true;
     });
+
+    if (!converted) {
+      // A reserva já não estava ativa: o estoque foi liberado, então esse
+      // pagamento não pode virar venda. Marca como expirado e estorna.
+      await prisma.order.updateMany({
+        where: { id: order.id, status: "PENDING" },
+        data: { status: "EXPIRED" },
+      });
+      const fresh = await prisma.order.findUnique({ where: { id: order.id }, select: { status: true } });
+      if (fresh?.status === "EXPIRED") await finalizeOrderPayment(order.id, mpData);
+    }
   } else if (mpStatus === "rejected" || mpStatus === "cancelled") {
     if (wasExpired) {
       // reserva já foi liberada pela expiração, não tem o que cancelar de
@@ -136,15 +158,18 @@ export async function finalizeOrderPayment(orderId: string, mpData: MpPaymentDat
         },
       });
 
-      await tx.order.update({
-        where: { id: order.id },
+      await tx.order.updateMany({
+        where: { id: order.id, status: "PENDING" },
         data: { status: "CANCELLED" },
       });
 
-      await tx.reservation.update({
-        where: { id: order.reservationId },
+      // Só devolve o estoque reservado se a reserva ainda estava ativa
+      // (senão a expiração já devolveu e ia descontar duas vezes).
+      const claimed = await tx.reservation.updateMany({
+        where: { id: order.reservationId, status: "ACTIVE" },
         data: { status: "CANCELLED" },
       });
+      if (claimed.count === 0) return;
 
       if (order.reservation.productVariantId) {
         await tx.productVariant.update({
