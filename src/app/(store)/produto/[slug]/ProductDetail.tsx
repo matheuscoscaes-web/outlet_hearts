@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { formatCurrency, calcDiscount } from "@/lib/utils";
 import { priceForColor, displayPrice, type ColorPrices } from "@/lib/color-prices";
@@ -33,6 +35,159 @@ function WhatsAppIcon() {
   );
 }
 
+// Próximo produto da vitrine (aparece depois da última foto do carrossel).
+export interface NextProduct {
+  href: string;
+  name: string;
+  color: string | null;
+  imageUrl: string | null;
+}
+
+type GalleryImage = Product["images"][number];
+
+/**
+ * Foto grande que arrasta pro lado: passa por todas as fotos do produto (na
+ * ordem do admin, então de cor em cor) e, depois da última, mostra o próximo
+ * produto da vitrine. Parar nele abre esse produto.
+ */
+function Gallery({
+  images,
+  productName,
+  selected,
+  onSelect,
+  next,
+}: {
+  images: GalleryImage[];
+  productName: string;
+  selected: number;
+  onSelect: (index: number) => void;
+  next: NextProduct | null;
+}) {
+  const router = useRouter();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navigating = useRef(false);
+  const slideCount = images.length + (next ? 1 : 0);
+
+  function currentIndex() {
+    const el = trackRef.current;
+    if (!el || el.clientWidth === 0) return 0;
+    return Math.round(el.scrollLeft / el.clientWidth);
+  }
+
+  function scrollToIndex(index: number, behavior: ScrollBehavior = "smooth") {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollTo({ left: index * el.clientWidth, behavior });
+  }
+
+  function goToNext() {
+    if (!next || navigating.current) return;
+    navigating.current = true;
+    router.push(next.href);
+  }
+
+  // Abre já na foto da cor escolhida (ex.: veio do card "Preto" da vitrine).
+  useLayoutEffect(() => {
+    scrollToIndex(selected, "instant");
+    // só na montagem
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Foto trocada por fora (miniatura ou botão de cor): rola até ela.
+  useEffect(() => {
+    if (currentIndex() !== selected) scrollToIndex(selected);
+  }, [selected]);
+
+  // Só reage quando o arraste termina (debounce), pra não brigar com o dedo
+  // do cliente no meio do gesto.
+  function handleScroll() {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      const index = currentIndex();
+      if (index >= images.length) goToNext();
+      else if (index !== selected) onSelect(index);
+    }, 120);
+  }
+
+  const arrowClass =
+    "absolute top-1/2 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity hover:bg-black/80 disabled:opacity-0";
+
+  return (
+    <div className="relative group/gallery">
+      <div
+        ref={trackRef}
+        onScroll={handleScroll}
+        className="flex snap-x snap-mandatory overflow-x-auto scrollbar-hide rounded-xl bg-gray-100"
+      >
+        {images.length === 0 && (
+          <div className="relative aspect-square w-full shrink-0 snap-center flex items-center justify-center text-gray-300 text-6xl">
+            📦
+          </div>
+        )}
+        {images.map((img, i) => (
+          <div key={img.id} className="relative aspect-square w-full shrink-0 snap-center">
+            <Image
+              src={img.url}
+              alt={img.altText ?? productName}
+              fill
+              className="object-cover"
+              sizes="(min-width: 768px) 560px, 100vw"
+              priority={i === selected}
+            />
+          </div>
+        ))}
+        {next && (
+          <button
+            type="button"
+            onClick={goToNext}
+            className="relative aspect-square w-full shrink-0 snap-center overflow-hidden text-left"
+            aria-label={`Ver próximo produto: ${next.name}`}
+          >
+            {next.imageUrl && (
+              <Image src={next.imageUrl} alt="" fill sizes="(min-width: 768px) 560px, 100vw" className="object-cover opacity-40" />
+            )}
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 px-6 text-center">
+              <span className="text-xs uppercase tracking-[0.25em] text-gray-300">Próximo</span>
+              <span className="text-xl font-semibold text-white">{next.name}</span>
+              {next.color && <span className="text-sm uppercase tracking-[0.15em] text-gray-300">{next.color}</span>}
+              <ChevronRight className="mt-2 h-6 w-6 text-brand-500" />
+            </span>
+          </button>
+        )}
+      </div>
+
+      {slideCount > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Foto anterior"
+            disabled={selected === 0}
+            onClick={() => scrollToIndex(selected - 1)}
+            className={`${arrowClass} left-3`}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label={selected >= images.length - 1 && next ? "Próximo produto" : "Próxima foto"}
+            disabled={selected >= slideCount - 1}
+            onClick={() => scrollToIndex(selected + 1)}
+            className={`${arrowClass} right-3`}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+          {images.length > 1 && (
+            <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] tabular-nums text-white">
+              {Math.min(selected + 1, images.length)} / {images.length}
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 const chipClass = (selected: boolean) =>
   `rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
     selected ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-300 text-gray-600 hover:border-brand-300"
@@ -41,9 +196,11 @@ const chipClass = (selected: boolean) =>
 export default function ProductDetail({
   product,
   initialColor = null,
+  next = null,
 }: {
   product: Product;
   initialColor?: string | null;
+  next?: NextProduct | null;
 }) {
   // Sem controle de estoque: toda cor e todo tamanho podem ser pedidos, e o
   // pedido é fechado no WhatsApp. Com uma só cor/tamanho, já vem escolhido.
@@ -115,22 +272,14 @@ export default function ProductDetail({
   return (
     <>
       {/* Coluna de imagens */}
-      <div className="flex flex-col gap-3">
-        <div className="relative aspect-square rounded-xl overflow-hidden bg-gray-100">
-          {product.images[selectedImg] ? (
-            <Image
-              src={product.images[selectedImg].url}
-              alt={product.images[selectedImg].altText ?? product.name}
-              fill
-              className="object-cover"
-              // metade da largura no desktop (máx ~560px), tela cheia no celular
-              sizes="(min-width: 768px) 560px, 100vw"
-              priority
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-gray-300 text-6xl">📦</div>
-          )}
-        </div>
+      <div className="flex flex-col gap-3 min-w-0">
+        <Gallery
+          images={product.images}
+          productName={product.name}
+          selected={selectedImg}
+          onSelect={selectImage}
+          next={next}
+        />
         {product.images.length > 1 && (
           <div className="flex gap-2 overflow-x-auto scrollbar-hide">
             {product.images.map((img, i) => (

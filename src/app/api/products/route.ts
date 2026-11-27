@@ -13,7 +13,7 @@ export async function GET() {
   const products = await prisma.product.findMany({
     where: { status: { not: "INACTIVE" } },
     include: {
-      images: { orderBy: { order: "asc" } },
+      images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
       stock: true,
       variants: true,
     },

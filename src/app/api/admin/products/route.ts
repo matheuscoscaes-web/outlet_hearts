@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const products = await prisma.product.findMany({
     where: status ? { status: status as "ACTIVE" | "INACTIVE" | "SOLD_OUT" } : undefined,
     include: {
-      images: { orderBy: { order: "asc" } },
+      images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
       stock: true,
       variants: true,
     },

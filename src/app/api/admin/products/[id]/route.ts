@@ -14,7 +14,7 @@ export async function GET(
 
   const product = await prisma.product.findUnique({
     where: { id },
-    include: { images: { orderBy: { order: "asc" } }, stock: { include: { logs: { orderBy: { createdAt: "desc" }, take: 20 } } } },
+    include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] }, stock: { include: { logs: { orderBy: { createdAt: "desc" }, take: 20 } } } },
   });
 
   if (!product) return NextResponse.json({ error: "Não encontrado" }, { status: 404 });

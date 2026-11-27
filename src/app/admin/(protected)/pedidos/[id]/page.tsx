@@ -37,7 +37,7 @@ export default async function AdminOrderDetailPage({
     include: {
       items: {
         include: {
-          product: { include: { images: { orderBy: { order: "asc" } } } },
+          product: { include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] } } },
           productVariant: true,
         },
       },

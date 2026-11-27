@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function ShowcasePage() {
   const products = await prisma.product.findMany({
     where: { status: { not: "INACTIVE" } },
-    include: { images: { orderBy: { order: "asc" } } },
+    include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] } },
     orderBy: { createdAt: "desc" },
   });
 

@@ -17,7 +17,7 @@ async function getProducts(categoria?: string) {
         status: { not: "INACTIVE" },
         ...(categoria ? { category: categoria } : {}),
       },
-      include: { images: { orderBy: { order: "asc" } } },
+      include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] } },
       orderBy: { createdAt: "desc" },
     });
     return (products as ProductWithRelations[]).map((p) => ({

@@ -1,7 +1,7 @@
 import { ProductCard } from "@/components/store/ProductCard";
-import { colorTiles, sortTiles } from "@/lib/color-tiles";
+import { buildSections } from "@/lib/showcase";
 import { ProductRail, RAIL_ITEM_CLASS } from "@/components/store/ProductRail";
-import { calcDiscount, CATEGORY_OPTIONS } from "@/lib/utils";
+import { calcDiscount } from "@/lib/utils";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
 import Link from "next/link";
 import type { Product, ProductImage } from "@prisma/client";
@@ -15,7 +15,7 @@ async function getProducts() {
     const { prisma } = await import("@/lib/prisma");
     const products = await prisma.product.findMany({
       where: { status: { not: "INACTIVE" } },
-      include: { images: { orderBy: { order: "asc" } } },
+      include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] } },
       orderBy: { createdAt: "desc" },
     });
     return (products as ProductWithRelations[]).map((p) => ({
@@ -31,26 +31,12 @@ async function getProducts() {
 export default async function HomePage() {
   const mapped = await getProducts();
 
-  // Cada produto vira um card por cor (foto + preço da cor). Sem controle de
-  // estoque: tudo que não está inativo aparece.
-  const available = mapped.map((p) => ({ product: p, tiles: colorTiles(p) }));
-  const maxDiscount = available
-    .flatMap((x) => x.tiles)
+  // Uma fileira por seção, um card por cor (foto + preço da cor), na ordem
+  // escolhida em Admin → Vitrine. Sem estoque: tudo que não está inativo aparece.
+  const filledSections = buildSections(mapped);
+  const maxDiscount = filledSections
+    .flatMap((s) => s.tiles)
     .reduce((max, t) => Math.max(max, calcDiscount(t.originalPrice, t.outletPrice)), 0);
-
-  // Uma fileira por seção (na ordem de CATEGORY_OPTIONS). Produto com
-  // categoria fora da lista cai em "Outros" pra não sumir da home.
-  const tilesOf = (match: (category: string) => boolean) =>
-    sortTiles(available.filter((x) => match(x.product.category)).flatMap((x) => x.tiles));
-  const sections = CATEGORY_OPTIONS.map((cat) => ({
-    title: cat,
-    href: `/produtos?categoria=${encodeURIComponent(cat)}`,
-    tiles: tilesOf((c) => c === cat),
-  }));
-  const others = tilesOf((c) => !CATEGORY_OPTIONS.includes(c));
-  if (others.length > 0) sections.push({ title: "Outros", href: "/produtos", tiles: others });
-
-  const filledSections = sections.filter((sec) => sec.tiles.length > 0);
 
   return (
     <div className="mx-auto max-w-7xl px-4">

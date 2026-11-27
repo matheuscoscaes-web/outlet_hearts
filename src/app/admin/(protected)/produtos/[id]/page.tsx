@@ -12,7 +12,7 @@ export default async function EditProductPage({
 
   const product = await prisma.product.findUnique({
     where: { id },
-    include: { images: { orderBy: { order: "asc" } }, stock: true, variants: true },
+    include: { images: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] }, stock: true, variants: true },
   });
 
   if (!product) notFound();
