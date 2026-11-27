@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Flame } from "lucide-react";
 
 export function OutletBanner() {
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
@@ -46,11 +45,10 @@ export function OutletBanner() {
   const s = String(seconds % 60).padStart(2, "0");
 
   return (
-    <div className="w-full bg-red-500 text-black">
-      <div className="mx-auto max-w-7xl px-4 py-2 sm:py-2.5 flex items-center justify-center gap-2.5 text-sm sm:text-base">
-        <Flame className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
-        <span className="truncate font-heading uppercase tracking-wide">Black Friday termina em</span>
-        <span className="rounded bg-black px-2 py-0.5 font-mono font-bold tabular-nums tracking-wide text-base sm:text-lg text-brand-500">{h}:{m}:{s}</span>
+    <div className="w-full border-b border-gray-100 bg-black">
+      <div className="mx-auto max-w-7xl px-4 py-2 flex items-center justify-center gap-3 text-[11px] sm:text-xs uppercase tracking-[0.2em] text-gray-500">
+        <span className="truncate">Black Friday termina em</span>
+        <span className="font-mono text-sm sm:text-base font-semibold tabular-nums tracking-wider text-brand-500">{h}:{m}:{s}</span>
       </div>
     </div>
   );

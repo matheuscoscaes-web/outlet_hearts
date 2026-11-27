@@ -90,4 +90,4 @@ export function formatCEP(value: string): string {
 }
 
 // Seções da loja: cada produto pertence a uma, e a home mostra uma vitrine por seção.
-export const CATEGORY_OPTIONS = ["Mr Cat", "Sonho dos Pés", "Sintéticos", "Calçados"];
+export const CATEGORY_OPTIONS = ["Mr Cat", "Uncle K", "Sonho dos Pés", "Sintéticos", "Calçados"];

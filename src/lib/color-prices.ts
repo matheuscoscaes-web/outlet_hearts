@@ -39,11 +39,11 @@ export function priceForColor(product: PricedProduct, color?: string | null) {
   };
 }
 
-// Preço pra vitrine: o menor entre as cores vendáveis (com estoque por cor),
-// e se há variação de preço entre elas ("a partir de").
-export function displayPrice(product: PricedProduct & { variants?: { color: string }[] }) {
+// Preço pra vitrine: o menor entre as cores do produto, e se há variação de
+// preço entre elas ("a partir de"). Sem controle de estoque, toda cor conta.
+export function displayPrice(product: PricedProduct & { colors?: string[] }) {
   const base = priceForColor(product);
-  const colors = [...new Set((product.variants ?? []).map((v) => v.color))];
+  const colors = product.colors ?? [];
   if (colors.length === 0) return { ...base, priceVaries: false };
   const prices = colors.map((c) => priceForColor(product, c));
   const min = prices.reduce((a, b) => (b.outletPrice < a.outletPrice ? b : a));

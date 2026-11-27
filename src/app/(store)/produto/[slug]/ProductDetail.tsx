@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { formatCurrency, calcDiscount } from "@/lib/utils";
 import { priceForColor, displayPrice, type ColorPrices } from "@/lib/color-prices";
+import { productOrderMessage, whatsappLink } from "@/lib/whatsapp";
 
 interface Product {
   id: string;
@@ -23,108 +22,94 @@ interface Product {
   outletPrice: number;
   colorPrices?: ColorPrices;
   status: string;
-  quantityAvailable: number;
   images: { id: string; url: string; altText: string | null; color: string | null }[];
-  variants: { color: string; size: string; quantityAvailable: number }[];
 }
 
-export default function ProductDetail({ product }: { product: Product }) {
-  const router = useRouter();
-  const hasVariants = product.variants.length > 0;
-  const hasSizeVariants = product.variants.some((v) => v.size);
-  const [selectedImg, setSelectedImg] = useState(0);
-  const [selectedColor, setSelectedColor] = useState<string | null>(
-    hasVariants ? null : product.images[0]?.color ?? null
+function WhatsAppIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="shrink-0">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+    </svg>
   );
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+}
+
+const chipClass = (selected: boolean) =>
+  `rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+    selected ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-300 text-gray-600 hover:border-brand-300"
+  }`;
+
+export default function ProductDetail({
+  product,
+  initialColor = null,
+}: {
+  product: Product;
+  initialColor?: string | null;
+}) {
+  // Sem controle de estoque: toda cor e todo tamanho podem ser pedidos, e o
+  // pedido é fechado no WhatsApp. Com uma só cor/tamanho, já vem escolhido.
+  const onlyColor = product.colors.length === 1 ? product.colors[0] : null;
+  const onlySize = product.sizes.length === 1 ? product.sizes[0] : null;
+
+  // Cor vinda do card da vitrine (?cor=): já abre selecionada, na foto dela.
+  const startColor = initialColor && product.colors.includes(initialColor) ? initialColor : onlyColor;
+  const startImg = startColor ? Math.max(0, product.images.findIndex((i) => i.color === startColor)) : 0;
+
+  const [selectedImg, setSelectedImg] = useState(startImg);
+  const [selectedColor, setSelectedColor] = useState<string | null>(startColor);
+  const [selectedSize, setSelectedSize] = useState<string | null>(onlySize);
   const [error, setError] = useState("");
 
   function selectImage(i: number) {
     setSelectedImg(i);
-    const color = product.images[i]?.color ?? null;
-    if (!hasVariants || (color && colorAvailable(color) > 0)) {
-      setSelectedColor(color);
-      setSelectedSize(null);
-    }
-  }
-
-  // Disponibilidade total de uma cor (soma todos os tamanhos dela).
-  function colorAvailable(color: string): number {
-    return product.variants
-      .filter((v) => v.color === color)
-      .reduce((sum, v) => sum + v.quantityAvailable, 0);
-  }
-
-  function variantAvailable(color: string, size: string): number {
-    return product.variants.find((v) => v.color === color && v.size === size)?.quantityAvailable ?? 0;
+    const color = product.images[i]?.color;
+    if (color && product.colors.includes(color)) setSelectedColor(color);
   }
 
   function selectColor(color: string) {
-    if (hasVariants && colorAvailable(color) === 0) return;
     const idx = product.images.findIndex((img) => img.color === color);
     setSelectedColor(color);
-    setSelectedSize(null);
+    setError("");
     if (idx !== -1) setSelectedImg(idx);
   }
 
   function selectSize(size: string) {
-    if (!selectedColor || variantAvailable(selectedColor, size) === 0) return;
     setSelectedSize(size);
+    setError("");
   }
 
   // Preço muda conforme a cor escolhida. Antes da escolha, mostra o menor
   // preço entre as cores ("a partir de") quando elas têm valores diferentes.
-  // Sem estoque por cor, a reserva não guarda a cor, então vale o preço padrão.
   const fromPrice = displayPrice(product);
-  const price = hasVariants && selectedColor ? priceForColor(product, selectedColor) : fromPrice;
-  const showFrom = hasVariants && !selectedColor && fromPrice.priceVaries;
+  const price = selectedColor ? priceForColor(product, selectedColor) : fromPrice;
+  const showFrom = !selectedColor && fromPrice.priceVaries;
   const discount = calcDiscount(price.originalPrice, price.outletPrice);
 
-  const isSoldOut = product.status === "SOLD_OUT" || product.quantityAvailable === 0;
-  const needsColor = hasVariants && !selectedColor;
-  const needsSize = hasVariants && hasSizeVariants && !!selectedColor && !selectedSize;
+  const needsColor = product.colors.length > 0 && !selectedColor;
+  const needsSize = product.sizes.length > 0 && !selectedSize;
+  const buyLabel = needsColor ? "Escolha uma cor" : needsSize ? "Escolha um tamanho" : "Comprar pelo WhatsApp";
 
-  async function handleBuy() {
+  function handleBuy() {
     if (needsColor) {
-      setError("Selecione uma cor pra continuar.");
+      setError("Escolha uma cor pra continuar.");
       return;
     }
     if (needsSize) {
-      setError("Selecione um tamanho pra continuar.");
+      setError("Escolha um tamanho pra continuar.");
       return;
     }
-
-    setLoading(true);
     setError("");
 
-    // Gera ou recupera token do cliente
-    let clientToken = sessionStorage.getItem("client_token");
-    if (!clientToken) {
-      clientToken = `ct_${crypto.randomUUID().replace(/-/g, "")}`;
-      sessionStorage.setItem("client_token", clientToken);
-    }
-
-    const res = await fetch("/api/reservations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        productId: product.id,
-        quantity: 1,
-        clientToken,
-        ...(hasVariants ? { color: selectedColor, ...(hasSizeVariants ? { size: selectedSize } : {}) } : {}),
-      }),
+    const url = `${window.location.origin}/produto/${product.slug}${
+      selectedColor ? `?cor=${encodeURIComponent(selectedColor)}` : ""
+    }`;
+    const message = productOrderMessage({
+      name: product.name,
+      color: selectedColor,
+      size: selectedSize,
+      price: formatCurrency(price.outletPrice),
+      url,
     });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      setError(data.error ?? "Erro ao reservar produto. Tente novamente.");
-      setLoading(false);
-      return;
-    }
-
-    router.push(`/checkout?reservationId=${data.id}`);
+    window.open(whatsappLink(message), "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -161,157 +146,81 @@ export default function ProductDetail({ product }: { product: Product }) {
 
       {/* Coluna de informações */}
       <div className="flex flex-col gap-4 pb-24 md:pb-0">
-        <div className="flex flex-wrap gap-2">
-          {discount > 0 && (
-            <span className="bf-tag bg-red-500 pl-2.5 pr-4 py-1 font-heading text-base leading-none text-black">
-              Black Friday -{discount}%
+        {discount > 0 && (
+          <div>
+            <span className="rounded-sm bg-brand-500 px-2 py-0.5 text-xs font-bold tabular-nums text-black">
+              Black Friday · -{discount}%
             </span>
-          )}
-          {product.quantityAvailable <= 3 && !isSoldOut && (
-            <Badge variant="warning">⚡ Últimas {product.quantityAvailable} unidades</Badge>
-          )}
-        </div>
+          </div>
+        )}
 
         <div>
           <p className="text-sm text-gray-500">{product.brand} · {product.category}</p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-semibold text-gray-900 mt-1">{product.name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-900 mt-1">{product.name}</h1>
           <p className="mt-2 text-gray-600">{product.shortDescription}</p>
         </div>
-
-        {product.sizes.length > 0 && !hasSizeVariants && (
-          <p className="text-sm text-gray-600">
-            📏 <strong>{product.sizes.length > 1 ? "Tamanhos" : "Tamanho"}:</strong> {product.sizes.join(", ")}
-          </p>
-        )}
 
         {product.colors.length > 0 && (
           <div>
             <p className="text-sm text-gray-600 mb-1.5">
               🎨 <strong>{product.colors.length > 1 ? "Cores" : "Cor"}:</strong>
-              {hasVariants && !selectedColor && (
-                <span className="text-brand-600 font-medium"> escolha uma</span>
-              )}
+              {!selectedColor && <span className="text-brand-600 font-medium"> escolha uma</span>}
             </p>
             <div className="flex flex-wrap gap-2">
-              {product.colors.map((c) => {
-                const unavailable = hasVariants && colorAvailable(c) === 0;
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    disabled={unavailable}
-                    onClick={() => selectColor(c)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      selectedColor === c
-                        ? "border-brand-500 bg-brand-50 text-brand-700"
-                        : unavailable
-                        ? "border-gray-200 text-gray-300 cursor-not-allowed line-through"
-                        : "border-gray-300 text-gray-600 hover:border-brand-300"
-                    }`}
-                  >
-                    {c}
-                    {unavailable && " (esgotado)"}
-                  </button>
-                );
-              })}
+              {product.colors.map((c) => (
+                <button key={c} type="button" onClick={() => selectColor(c)} className={chipClass(selectedColor === c)}>
+                  {c}
+                </button>
+              ))}
             </div>
-            {hasVariants && !hasSizeVariants && selectedColor && (
-              <p className="text-xs text-gray-500 mt-1.5">
-                {colorAvailable(selectedColor)} {colorAvailable(selectedColor) === 1 ? "disponível" : "disponíveis"} na cor {selectedColor}
-              </p>
-            )}
           </div>
         )}
 
-        {hasSizeVariants && selectedColor && (
+        {product.sizes.length > 0 && (
           <div>
             <p className="text-sm text-gray-600 mb-1.5">
               📏 <strong>{product.sizes.length > 1 ? "Tamanhos" : "Tamanho"}:</strong>
               {!selectedSize && <span className="text-brand-600 font-medium"> escolha um</span>}
             </p>
             <div className="flex flex-wrap gap-2">
-              {product.sizes.map((s) => {
-                const unavailable = variantAvailable(selectedColor, s) === 0;
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled={unavailable}
-                    onClick={() => selectSize(s)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      selectedSize === s
-                        ? "border-brand-500 bg-brand-50 text-brand-700"
-                        : unavailable
-                        ? "border-gray-200 text-gray-300 cursor-not-allowed line-through"
-                        : "border-gray-300 text-gray-600 hover:border-brand-300"
-                    }`}
-                  >
-                    {s}
-                    {unavailable && " (esgotado)"}
-                  </button>
-                );
-              })}
+              {product.sizes.map((sz) => (
+                <button key={sz} type="button" onClick={() => selectSize(sz)} className={chipClass(selectedSize === sz)}>
+                  {sz}
+                </button>
+              ))}
             </div>
-            {selectedSize && (
-              <p className="text-xs text-gray-500 mt-1.5">
-                {variantAvailable(selectedColor, selectedSize)} {variantAvailable(selectedColor, selectedSize) === 1 ? "disponível" : "disponíveis"} na cor {selectedColor}, tamanho {selectedSize}
-              </p>
-            )}
           </div>
         )}
 
-        <div className="rounded-xl border border-brand-500/40 bg-brand-50 p-4">
+        <div className="border-y border-gray-100 py-4">
           <p className="text-sm text-gray-500 line-through">{formatCurrency(price.originalPrice)}</p>
-          <p className="text-4xl font-extrabold text-brand-500 tabular-nums">
+          <p className="text-3xl font-semibold text-gray-900 tabular-nums">
             {showFrom && <span className="text-base font-medium text-gray-500">a partir de </span>}
             {formatCurrency(price.outletPrice)}
           </p>
           {price.originalPrice > price.outletPrice && (
-            <p className="text-sm text-green-700 mt-1 font-medium">
+            <p className="text-sm text-brand-500 mt-1">
               Você economiza {formatCurrency(price.originalPrice - price.outletPrice)}
             </p>
           )}
         </div>
 
-        {!isSoldOut && (
-          <p className="text-sm text-gray-500">
-            📦 {product.quantityAvailable} {product.quantityAvailable === 1 ? "unidade disponível" : "unidades disponíveis"}
-          </p>
-        )}
-
         {error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
+          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{error}</div>
         )}
 
         {/* CTA fixo no mobile, inline no desktop */}
         <div className="hidden md:flex md:flex-col md:gap-3">
-          <Button
-            size="lg"
-            onClick={handleBuy}
-            loading={loading}
-            disabled={isSoldOut || needsColor || needsSize}
-            className="w-full font-heading uppercase tracking-wider"
-          >
-            {isSoldOut
-              ? "Produto esgotado"
-              : loading
-              ? "Reservando..."
-              : needsColor
-              ? "Selecione uma cor"
-              : needsSize
-              ? "Selecione um tamanho"
-              : "⚡ Garantir o meu"}
+          <Button size="lg" onClick={handleBuy} className="w-full text-sm font-semibold uppercase tracking-[0.15em]">
+            <WhatsAppIcon />
+            {buyLabel}
           </Button>
-          {!isSoldOut && (
-            <p className="text-xs text-center text-gray-500">
-              🔒 Ao clicar, o produto será reservado por 15 minutos para você
-            </p>
-          )}
+          <p className="text-xs text-center text-gray-500">
+            Você fala direto com a gente no WhatsApp pra combinar pagamento e entrega.
+          </p>
         </div>
 
-        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-black/95 backdrop-blur px-4 pt-3 pb-safe shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-black/95 backdrop-blur px-4 pt-3 pb-safe">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
               <p className="text-[11px] text-gray-400 line-through leading-tight">{formatCurrency(price.originalPrice)}</p>
@@ -320,29 +229,16 @@ export default function ProductDetail({ product }: { product: Product }) {
                 {formatCurrency(price.outletPrice)}
               </p>
             </div>
-            <Button
-              size="lg"
-              onClick={handleBuy}
-              loading={loading}
-              disabled={isSoldOut || needsColor || needsSize}
-              className="flex-1 font-heading uppercase tracking-wider"
-            >
-              {isSoldOut
-                ? "Esgotado"
-                : loading
-                ? "Reservando..."
-                : needsColor
-                ? "Selecione uma cor"
-                : needsSize
-                ? "Selecione um tamanho"
-                : "⚡ Garantir o meu"}
+            <Button size="lg" onClick={handleBuy} className="flex-1 text-xs font-semibold uppercase tracking-[0.1em]">
+              <WhatsAppIcon />
+              {buyLabel}
             </Button>
           </div>
         </div>
 
         {/* Descrição */}
         <div className="border-t border-gray-200 pt-4 mt-2">
-          <h2 className="font-heading font-semibold text-lg text-gray-900 mb-2">Descrição completa</h2>
+          <h2 className="text-xs uppercase tracking-[0.2em] text-gray-500 mb-3">Descrição</h2>
           <div className="prose prose-sm text-gray-600 whitespace-pre-line">{product.description}</div>
         </div>
       </div>

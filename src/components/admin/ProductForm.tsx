@@ -31,6 +31,10 @@ interface ProductFormProps {
   };
 }
 
+// A loja não controla estoque (os pedidos são fechados no WhatsApp), então
+// os campos de estoque ficam escondidos. Mude pra true pra voltar a usar.
+const STOCK_ENABLED = false;
+
 // Chave única de uma combinação cor+tamanho nos estados locais do form.
 // Tamanho vazio ("") representa "sem controle de tamanho" (estoque só por cor).
 function variantKey(color: string, size: string) {
@@ -399,7 +403,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
 
       {/* Preços e estoque */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 space-y-4">
-        <h2 className="font-semibold text-gray-900">Preços e estoque</h2>
+        <h2 className="font-semibold text-gray-900">{STOCK_ENABLED ? "Preços e estoque" : "Preços"}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label="Preço original (R$) *"
@@ -432,7 +436,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
             <h3 className="text-sm font-semibold text-gray-900">Preço por cor (opcional)</h3>
             <p className="text-xs text-gray-500">
               Deixe em branco pra cor usar o preço padrão acima. Na loja, o preço muda quando o cliente
-              escolhe a cor ou clica numa foto dela. Só vale pra cores com estoque por cor definido abaixo.
+              escolhe a cor ou clica numa foto dela, e a mensagem do WhatsApp já vai com o preço da cor.
             </p>
             {colors.map((color) => (
               <div key={color} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
@@ -461,6 +465,8 @@ export function ProductForm({ initialData }: ProductFormProps) {
             ))}
           </div>
         )}
+        {STOCK_ENABLED && (
+        <>
         <Input
           label={isEditing ? "Quantidade total em estoque (atual)" : "Quantidade em estoque *"}
           type="number"
@@ -480,10 +486,12 @@ export function ProductForm({ initialData }: ProductFormProps) {
             ⚠️ Esse campo é ignorado na loja quando o produto tem estoque por cor definido abaixo.
           </p>
         )}
+        </>
+        )}
       </div>
 
       {/* Estoque por cor (e tamanho, quando o produto tem tamanhos cadastrados — ex: calçados) */}
-      {colors.length > 0 && (
+      {STOCK_ENABLED && colors.length > 0 && (
         <div className="rounded-xl border border-gray-200 bg-white p-6 space-y-3">
           <h2 className="font-semibold text-gray-900">
             {usesSizeVariants ? "Estoque por cor e tamanho" : "Estoque por cor"}

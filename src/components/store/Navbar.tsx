@@ -1,24 +1,25 @@
 import Link from "next/link";
 import Image from "next/image";
 import { CATEGORY_OPTIONS } from "@/lib/utils";
+import { whatsappLink } from "@/lib/whatsapp";
 
 export function Navbar() {
   return (
-    <header className="border-b border-gray-200 bg-black/90 backdrop-blur">
+    <header className="border-b border-gray-100 bg-black/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <Image src="/logo.png" alt="OutletHearts" width={44} height={44} className="object-contain sm:h-[52px] sm:w-[52px]" priority />
           <div className="flex flex-col leading-tight min-w-0">
             <span className="font-heading text-base sm:text-lg tracking-wide text-gray-900 truncate">Hearts Couro</span>
-            <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.2em] uppercase text-brand-500">black friday</span>
+            <span className="text-[9px] sm:text-[10px] font-medium tracking-[0.25em] uppercase text-brand-500">black friday</span>
           </div>
         </Link>
-        <nav className="hidden md:flex items-center gap-5 font-heading text-sm text-gray-700" aria-label="Seções">
+        <nav className="hidden md:flex items-center gap-7 text-xs uppercase tracking-[0.15em] text-gray-500" aria-label="Seções">
           {CATEGORY_OPTIONS.map((cat) => (
             <Link
               key={cat}
               href={`/produtos?categoria=${encodeURIComponent(cat)}`}
-              className="hover:text-brand-500 transition-colors"
+              className="hover:text-gray-900 transition-colors"
             >
               {cat}
             </Link>
@@ -27,12 +28,12 @@ export function Navbar() {
         <div className="flex items-center gap-3 sm:gap-4">
           <Link
             href="/produtos"
-            className="md:hidden font-heading text-xs uppercase tracking-wide text-black bg-brand-500 rounded px-3 py-1.5 hover:bg-brand-400 transition-colors"
+            className="md:hidden text-[11px] uppercase tracking-[0.15em] text-gray-700 border border-gray-300 rounded-full px-3 py-1.5 hover:border-gray-500 transition-colors"
           >
             Produtos
           </Link>
           <a
-            href="https://wa.me/5521995341204"
+            href={whatsappLink()}
             target="_blank"
             rel="noopener noreferrer"
             title="WhatsApp"

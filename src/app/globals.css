@@ -115,20 +115,3 @@ body:has(.theme-bf) {
   letter-spacing: 0.01em;
   font-weight: 400;
 }
-
-/* Faixa rolante de promoção */
-@keyframes bf-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-.bf-marquee {
-  animation: bf-marquee 28s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .bf-marquee { animation: none; }
-}
-
-/* Etiqueta de desconto com canto cortado */
-.bf-tag {
-  clip-path: polygon(0 0, 100% 0, 100% 70%, 88% 100%, 0 100%);
-}
