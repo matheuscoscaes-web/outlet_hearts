@@ -80,6 +80,9 @@ export async function DELETE(
 
   await prisma.$transaction([
     prisma.reservation.deleteMany({ where: { productId: id } }),
+    // Logs de estoque não têm cascade no schema e bloqueiam a exclusão.
+    prisma.stockLog.deleteMany({ where: { stock: { productId: id } } }),
+    prisma.variantStockLog.deleteMany({ where: { variant: { productId: id } } }),
     prisma.product.delete({ where: { id } }),
   ]);
 
