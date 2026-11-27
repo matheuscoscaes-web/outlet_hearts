@@ -116,6 +116,30 @@ function TagListInput({
   );
 }
 
+// Setas pra mover uma foto pra esquerda/direita na ordem.
+function OrderArrows({
+  canLeft,
+  canRight,
+  onMove,
+}: {
+  canLeft: boolean;
+  canRight: boolean;
+  onMove: (direction: -1 | 1) => void;
+}) {
+  const cls =
+    "rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="flex gap-1">
+      <button type="button" disabled={!canLeft} onClick={() => onMove(-1)} className={cls} aria-label="Mover foto pra esquerda">
+        ←
+      </button>
+      <button type="button" disabled={!canRight} onClick={() => onMove(1)} className={cls} aria-label="Mover foto pra direita">
+        →
+      </button>
+    </div>
+  );
+}
+
 export function ProductForm({ initialData }: ProductFormProps) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -206,6 +230,35 @@ export function ProductForm({ initialData }: ProductFormProps) {
       body: JSON.stringify({ imageId }),
     });
     setImages((prev) => prev.filter((i) => i.id !== imageId));
+  }
+
+  // Troca a foto de lugar com a vizinha (direction -1 = esquerda, 1 = direita)
+  // e já salva a nova ordem. A primeira foto é a principal do produto.
+  async function moveExisting(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (!initialData?.id || target < 0 || target >= images.length) return;
+    const next = [...images];
+    [next[index], next[target]] = [next[target], next[index]];
+    setImages(next);
+    await fetch(`/api/admin/products/${initialData.id}/images`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageIds: next.map((i) => i.id) }),
+    });
+  }
+
+  // Fotos ainda não enviadas: reordena só na tela (sobem nessa ordem ao salvar).
+  function movePending(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= previews.length) return;
+    const swap = <T,>(list: T[]) => {
+      const next = [...list];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    };
+    setPendingFiles(swap);
+    setPendingColors(swap);
+    setPreviews(swap);
   }
 
   async function updateImageColor(imageId: string, color: string) {
@@ -562,17 +615,22 @@ export function ProductForm({ initialData }: ProductFormProps) {
       {/* Imagens */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 space-y-4">
         <h2 className="font-semibold text-gray-900">Imagens do produto</h2>
-        {colors.length > 0 && (
-          <p className="text-xs text-gray-500 -mt-2">
-            Vincule cada foto a uma cor pra o cliente poder clicar na cor e ver a imagem certa.
-          </p>
-        )}
+        <p className="text-xs text-gray-500 -mt-2">
+          Use as setas ← → pra mudar a ordem: a primeira foto é a principal, e na vitrine cada cor
+          usa a primeira foto dela.
+          {colors.length > 0 && " Vincule cada foto a uma cor pra o cliente clicar na cor e ver a imagem certa."}
+        </p>
 
         <div className="flex flex-wrap gap-3">
-          {images.map((img) => (
+          {images.map((img, i) => (
             <div key={img.id} className="flex flex-col items-center gap-1.5">
               <div className="relative h-20 w-20 rounded-lg overflow-hidden border border-gray-200">
-                <Image src={img.url} alt="" fill className="object-cover" />
+                <Image src={img.url} alt="" fill sizes="80px" className="object-cover" />
+                {i === 0 && (
+                  <span className="absolute bottom-0 inset-x-0 bg-black/60 text-center text-[10px] font-medium text-white">
+                    Principal
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => removeExisting(img.id)}
@@ -581,6 +639,11 @@ export function ProductForm({ initialData }: ProductFormProps) {
                   <X className="h-3 w-3" />
                 </button>
               </div>
+              <OrderArrows
+                canLeft={i > 0}
+                canRight={i < images.length - 1}
+                onMove={(d) => moveExisting(i, d)}
+              />
               {colors.length > 0 && (
                 <select
                   value={img.color ?? ""}
@@ -598,7 +661,12 @@ export function ProductForm({ initialData }: ProductFormProps) {
           {previews.map((url, i) => (
             <div key={url} className="flex flex-col items-center gap-1.5">
               <div className="relative h-20 w-20 rounded-lg overflow-hidden border-2 border-dashed border-brand-300">
-                <Image src={url} alt="" fill className="object-cover" />
+                <Image src={url} alt="" fill sizes="80px" className="object-cover" />
+                {images.length === 0 && i === 0 && (
+                  <span className="absolute bottom-0 inset-x-0 bg-black/60 text-center text-[10px] font-medium text-white">
+                    Principal
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => removePending(i)}
@@ -607,6 +675,11 @@ export function ProductForm({ initialData }: ProductFormProps) {
                   <X className="h-3 w-3" />
                 </button>
               </div>
+              <OrderArrows
+                canLeft={i > 0}
+                canRight={i < previews.length - 1}
+                onMove={(d) => movePending(i, d)}
+              />
               {colors.length > 0 && (
                 <select
                   value={pendingColors[i] ?? ""}

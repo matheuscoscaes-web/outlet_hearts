@@ -25,6 +25,10 @@ export async function POST(
 
   const results = [];
 
+  // Fotos novas entram depois das que já existem, na ordem em que vieram.
+  const last = await prisma.productImage.aggregate({ where: { productId: id }, _max: { order: true } });
+  let nextOrder = (last._max.order ?? -1) + 1;
+
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -39,7 +43,7 @@ export async function POST(
 
     const url = await uploadProductImage(file, id);
     const image = await prisma.productImage.create({
-      data: { productId: id, url, altText: file.name, color: colors[i] || null },
+      data: { productId: id, url, altText: file.name, color: colors[i] || null, order: nextOrder++ },
     });
     results.push(image);
   }
@@ -72,6 +76,36 @@ export async function PATCH(
   });
 
   return NextResponse.json(updated);
+}
+
+// Reordena as fotos do produto: recebe os ids na ordem desejada (a primeira
+// vira a foto principal).
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const admin = getAdminFromRequest(req);
+  if (!admin) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+
+  const { id: productId } = await params;
+  const { imageIds } = await req.json().catch(() => ({}));
+
+  if (!Array.isArray(imageIds) || imageIds.some((v) => typeof v !== "string")) {
+    return NextResponse.json({ error: "imageIds inválido" }, { status: 400 });
+  }
+
+  const owned = await prisma.productImage.findMany({
+    where: { productId, id: { in: imageIds } },
+    select: { id: true },
+  });
+  const ownedIds = new Set(owned.map((i) => i.id));
+  const ordered = (imageIds as string[]).filter((imageId) => ownedIds.has(imageId));
+
+  await prisma.$transaction(
+    ordered.map((imageId, order) => prisma.productImage.update({ where: { id: imageId }, data: { order } }))
+  );
+
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(
